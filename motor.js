@@ -156,9 +156,11 @@ export function seriesPorGrupo(sesiones, ejercicios, hoy = ymd()) {
   return out;
 }
 
-// Día de rutina que toca: el siguiente al último que hiciste.
-export function siguienteDia(rutina, sesiones) {
-  if (!rutina.length) return null;
+// Día de rutina que toca: el siguiente al último que hiciste. Los días extra no
+// cuentan: ni tocan nunca solos ni mueven la rueda.
+export function siguienteDia(todos, sesiones) {
+  if (!todos.length) return null;
+  const fijos = todos.filter((d) => !d.extra), rutina = fijos.length ? fijos : todos;
   const orden = [...sesiones].sort((a, b) => b.f.localeCompare(a.f) || (b.ini || 0) - (a.ini || 0));
   for (const s of orden) {
     const i = rutina.findIndex((d) => d.id === s.dia);

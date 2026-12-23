@@ -1,6 +1,6 @@
 // Deja la app guardada en el móvil para que abra sin cobertura.
 // Al cambiar cualquier archivo de la app hay que subir VERSION.
-const VERSION = 'gim-1';
+const VERSION = 'gim-2';
 const ARCHIVOS = ['./', 'index.html', 'estilo.css', 'app.js', 'motor.js', 'catalogo.js', 'manifest.webmanifest', 'icono-180.png', 'icono-192.png', 'icono-512.png'];
 
 self.addEventListener('install', (e) => {

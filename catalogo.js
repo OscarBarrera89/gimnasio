@@ -60,7 +60,16 @@ export const EJERCICIOS = [
 // [ejercicio, series, reps mínimas, reps máximas, descanso en segundos]
 const d = (nombre, ...ejs) => ({ nombre, ejs: ejs.map(([ej, series, min, max, descanso]) => ({ ej, series, min, max, descanso })) });
 
+// Un día con extra: true no entra en la rueda: solo se hace si sobra un día.
 export const PLANTILLAS = [
+  {
+    id: 'musculos', nombre: 'Espalda, pecho y pierna', texto: '3 días, y uno de brazo y hombro para cuando te sobre un día.', dias: [
+      d('Espalda y bíceps', ['jalon', 4, 8, 12, 120], ['remo-polea', 3, 8, 12, 120], ['remo-manc', 3, 8, 12, 120], ['face-pull', 3, 12, 15, 75], ['curl-barra', 3, 8, 12, 90], ['curl-martillo', 3, 10, 12, 75]),
+      d('Pecho y tríceps', ['press-banca', 4, 6, 10, 150], ['press-inclinado-manc', 3, 8, 12, 120], ['aperturas', 3, 10, 15, 90], ['laterales', 3, 12, 15, 75], ['triceps-polea', 3, 10, 15, 75], ['press-frances', 3, 8, 12, 90]),
+      d('Pierna', ['sentadilla', 3, 6, 10, 180], ['prensa', 3, 8, 12, 150], ['pm-rumano', 3, 8, 12, 150], ['curl-femoral', 3, 10, 15, 90], ['gemelo-pie', 3, 10, 15, 75]),
+      { ...d('Brazo y hombro', ['press-hombro-manc', 4, 8, 12, 120], ['laterales', 3, 12, 15, 75], ['curl-manc', 3, 8, 12, 90], ['triceps-cuerda', 3, 10, 15, 75], ['curl-polea', 3, 10, 15, 75]), extra: true },
+    ],
+  },
   {
     id: 'ppl', nombre: 'Empuje, tirón y pierna', texto: '3 días. Cada día, una parte del cuerpo.', dias: [
       d('Empuje', ['press-banca', 4, 6, 10, 150], ['press-inclinado-manc', 3, 8, 12, 120], ['press-hombro-manc', 3, 8, 12, 120], ['laterales', 3, 12, 15, 75], ['triceps-polea', 3, 10, 15, 75]),
