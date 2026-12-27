@@ -1,4 +1,4 @@
-import { EJERCICIOS, PLANTILLAS, GRUPOS } from './catalogo.js';
+import { EJERCICIOS, PLANTILLAS, GRUPOS, COMO } from './catalogo.js';
 import * as M from './motor.js';
 
 const { num, ymd } = M;
@@ -33,7 +33,8 @@ const BASE = Object.fromEntries(EJERCICIOS.map((e) => [e.id, e]));
 const ejs = () => ({ ...BASE, ...S.ejercicios });
 const ej = (id) => S.ejercicios[id] || BASE[id] || { id, nombre: 'Ejercicio', grupo: '', tipo: 'maquina', inc: 2.5 };
 const hist = (id) => M.historial(S.sesiones, id);
-const planDe = (id) => S.rutina.flatMap((d) => d.ejs).find((p) => p.ej === id) || { ej: id, series: 3, min: 8, max: 12, descanso: 120 };
+const hueco = (l, id) => l.find((p) => p.ej === id) || l.find((p) => p.alt?.includes(id));
+const planDe = (id) => hueco(S.rutina.flatMap((d) => d.ejs), id) || { ej: id, series: 3, min: 8, max: 12, descanso: 120 };
 const consejo = (p) => M.recomendar(ej(p.ej), p, hist(p.ej));
 const pesoHoy = () => S.pesos.at(-1)?.kg ?? null;
 const ordenadas = () => [...S.sesiones].sort((a, b) => b.f.localeCompare(a.f) || b.ini - a.ini);
@@ -178,15 +179,17 @@ function vEntreno() {
   const lista = x.sets.length ? `<div class="lista series">${x.sets.map((s, i) => `<button data-a="editarSerie" data-v="${i}"><span class="gris">Serie ${i + 1}</span><span class="crece din" style="text-align:right">${serieTxt(e, s)}${e.tipo === 'corporal' ? ' reps' : ''}</span><span class="gris">${ico('lapiz').replace('class="i"', 'class="i" width="18" height="18"')}</span></button>`).join('')}</div>` : '';
   const queda = A.ejs.findIndex((y, i) => i !== ui.idx && y.sets.length < y.series);
   return `${chips}<section class="serie-grande"><h1>${esc(e.nombre)}</h1>
+    ${x.sets.length ? '' : `<button class="enlace" data-a="ocupada">¿Ocupada? Cambiar</button>`}
     <div class="orden ${r.accion}"><b class="din">${flecha[r.accion]}</b><p><strong>${frase}</strong><span class="gris peq">${esc(r.motivo)}</span></p></div>
     ${hecho ? `${lista}<h3>¿Cómo ha ido?</h3><div class="sens">${[['facil', 'Fácil'], ['justo', 'Justo'], ['limite', 'Al límite']].map(([v, t]) => `<button class="chip" data-a="sens" data-v="${v}" aria-pressed="${x.sens === v}">${t}</button>`).join('')}</div>
       <button class="btn" data-a="${queda >= 0 ? 'irEj' : 'terminar'}" data-v="${queda}">${queda >= 0 ? `Siguiente: ${esc(ej(A.ejs[queda].ej).nombre)}` : 'Terminar entreno'}</button>
       <button class="btn sec" data-a="otraSerie" style="margin-top:10px">Hacer otra serie</button>`
     : `<div id="discos">${e.tipo === 'barra' ? dibujoDiscos(x.cur.kg, e) : ''}</div>
-      <div class="mando"><button data-a="paso" data-c="kg" data-v="-1" aria-label="Menos peso">−</button><label>${e.tipo === 'corporal' ? 'kg de lastre' : e.tipo === 'mancuerna' ? 'kg cada mancuerna' : e.tipo === 'barra' ? 'kg con la barra' : 'kg'}<input id="kg" data-cur="kg" inputmode="decimal" autocomplete="off" placeholder="0" value="${x.cur.kg === null ? '' : num(x.cur.kg)}"></label><button data-a="paso" data-c="kg" data-v="1" aria-label="Más peso">+</button></div>
+      <div class="mando"><button data-a="paso" data-c="kg" data-v="-1" aria-label="Menos peso">−</button><label>${e.tipo === 'corporal' ? 'kg de lastre' : e.tipo === 'mancuerna' ? 'kg cada mancuerna' : e.tipo === 'barra' ? 'kg con la barra' : e.tipo === 'discos' ? 'kg por lado' : 'kg'}<input id="kg" data-cur="kg" inputmode="decimal" autocomplete="off" placeholder="0" value="${x.cur.kg === null ? '' : num(x.cur.kg)}"></label><button data-a="paso" data-c="kg" data-v="1" aria-label="Más peso">+</button></div>
       <div class="mando"><button data-a="paso" data-c="reps" data-v="-1" aria-label="Menos repeticiones">−</button><label>repeticiones (de ${x.min} a ${x.max})<input id="reps" data-cur="reps" inputmode="numeric" autocomplete="off" value="${x.cur.reps}"></label><button data-a="paso" data-c="reps" data-v="1" aria-label="Más repeticiones">+</button></div>
       <button class="btn" data-a="serieHecha" style="margin-top:14px">Serie ${x.sets.length + 1}${x.sets.length < x.series ? ` de ${x.series}` : ''} hecha</button>
       ${lista}${!x.sets.length ? `<p class="gris peq" style="margin-top:14px">${antesTxt(e, x.ej) || 'Las series de calentar no las apuntes.'}</p>` : ''}`}
+    ${COMO[x.ej] ? `<details class="como"><summary>Cómo se hace</summary><p class="gris peq">${COMO[x.ej]}</p></details>` : ''}
   </section>
   <div class="descanso" id="descanso" hidden><div><span class="din" id="resta"></span><button data-a="masDescanso">+30 s</button><button data-a="finDescanso">Saltar</button></div></div>`;
 }
@@ -227,7 +230,7 @@ function vResumen() {
   return `<h1 style="margin-top:20px">${esc(s.nombre)}, hecho</h1><p class="gris" style="margin:6px 0 18px">${mayus(fecha(s.f, { weekday: 'long', day: 'numeric', month: 'long' }))}</p>
   ${cifrasSesion(s)}
   ${rec.length ? `<h2>Récords de hoy</h2><div class="lista">${rec.map((r) => `<div><span class="crece">${esc(ej(r.ej).nombre)}<br><span class="gris peq">${{ peso: 'Más peso que nunca', rm: 'Mejor máximo estimado', reps: 'Más repeticiones que nunca' }[r.tipo]}</span></span><span class="din sube">${num(r.v, 1)}${r.tipo === 'reps' ? '' : ' kg'}</span></div>`).join('')}</div>` : ''}
-  <h2>La próxima vez</h2><div class="lista">${s.ejs.map((x) => { const e = ej(x.ej), r = consejo(S.rutina.find((d) => d.id === s.dia)?.ejs.find((p) => p.ej === x.ej) || planDe(x.ej)); return `<div><span class="crece">${esc(e.nombre)}<br><span class="gris peq">${esc(r.motivo)}</span></span><span class="din ${clase[r.accion] || ''}">${kgTxt(e, r.kg)} ${flecha[r.accion]}</span></div>`; }).join('')}</div>
+  <h2>La próxima vez</h2><div class="lista">${s.ejs.map((x) => { const e = ej(x.ej), r = consejo({ ...(hueco(S.rutina.find((d) => d.id === s.dia)?.ejs || [], x.ej) || planDe(x.ej)), ej: x.ej }); return `<div><span class="crece">${esc(e.nombre)}<br><span class="gris peq">${esc(r.motivo)}</span></span><span class="din ${clase[r.accion] || ''}">${kgTxt(e, r.kg)} ${flecha[r.accion]}</span></div>`; }).join('')}</div>
   <button class="btn" data-a="cerrarResumen" style="margin-top:22px">Listo</button>`;
 }
 function cifrasSesion(s) {
@@ -330,8 +333,8 @@ function vCuerpo() {
 function vRutina() {
   return `<h1>Rutina</h1><h2 style="margin-top:18px">Días que vas</h2>${selectorDias()}
   ${S.rutina.map((d) => `<div class="fila" style="margin-top:26px"><span class="disco" style="--c:var(${color(d.color)})"></span><h2 class="crece" style="margin:0">${esc(d.nombre)}${d.extra ? '<br><span class="gris peq">Solo si te sobra un día</span>' : ''}</h2><button class="ico" data-a="editarDia" data-v="${esc(d.id)}" aria-label="Editar ${esc(d.nombre)}">${ico('lapiz')}</button></div>
-    <div class="lista" style="margin-top:6px">${d.ejs.map((p, i) => `<button data-a="editarPlan" data-v="${esc(d.id)}" data-i="${i}"><span class="crece">${esc(ej(p.ej).nombre)}</span><span class="gris">${p.series} × ${p.min}-${p.max}</span></button>`).join('')}<button class="enlace" style="padding-left:16px" data-a="anadirPlan" data-v="${esc(d.id)}">+ Añadir ejercicio</button></div>`).join('')}
-  <button class="btn sec" style="margin-top:22px" data-a="nuevoDia">Añadir un día</button>`;
+    <div class="lista" style="margin-top:6px">${d.ejs.map((p, i) => `<button data-a="editarPlan" data-v="${esc(d.id)}" data-i="${i}"><span class="crece">${esc(ej(p.ej).nombre)}${p.alt?.length ? `<br><span class="gris peq">o ${p.alt.map((a) => esc(ej(a).nombre)).join(', ')}</span>` : ''}</span><span class="gris" style="white-space:nowrap">${p.series} × ${p.min}-${p.max}</span></button>`).join('')}<button class="enlace" style="padding-left:16px" data-a="anadirPlan" data-v="${esc(d.id)}">+ Añadir ejercicio</button></div>`).join('')}
+  <button class="btn sec" style="margin-top:22px" data-a="nuevoDia">Añadir un día</button><button class="btn sec" style="margin-top:10px" data-a="cambiarRutina">Cambiar de rutina</button>`;
 }
 
 function vAjustes() {
@@ -369,7 +372,7 @@ function pintaBusca(q) {
 }
 function fichaEj(e, nuevo) {
   abrir(`<form data-f="ej" data-v="${esc(e.id)}" ${nuevo ? 'data-nuevo="1"' : ''}><h2>${nuevo ? 'Ejercicio nuevo' : 'Editar ejercicio'}</h2>${campo('nombre', 'Nombre', e.nombre, '', 'maxlength="60"')}
-  <div class="dos">${lista('grupo', 'Músculo', GRUPOS.map((g) => [g, g]), e.grupo)}${lista('tipo', 'Se hace con', [['barra', 'Barra'], ['mancuerna', 'Mancuernas'], ['maquina', 'Máquina o polea'], ['corporal', 'Tu peso']], e.tipo)}
+  <div class="dos">${lista('grupo', 'Músculo', GRUPOS.map((g) => [g, g]), e.grupo)}${lista('tipo', 'Se hace con', [['barra', 'Barra'], ['mancuerna', 'Mancuernas'], ['maquina', 'Máquina o polea'], ['discos', 'Máquina de discos (kg por lado)'], ['corporal', 'Tu peso']], e.tipo)}
   ${campo('inc', 'Subir de cuánto en cuánto (kg)', num(e.inc), 'decimal')}${campo('barra', 'Lo que pesa la barra (kg)', num(e.barra ?? 20), 'decimal')}</div>
   <button class="btn">Guardar</button></form>`);
 }
@@ -414,7 +417,7 @@ const A = {
   irEj(v) { ui.idx = +v; pinta(true); },
   paso(v, b) {
     const x = actual(), e = ej(x.ej), c = b.dataset.c;
-    if (c === 'kg') x.cur.kg = x.cur.kg === null ? (e.tipo === 'barra' ? e.barra ?? 20 : e.inc) : Math.max(0, Math.round((x.cur.kg + v * e.inc) * 100) / 100);
+    if (c === 'kg') x.cur.kg = x.cur.kg === null ? (e.tipo === 'barra' ? e.barra ?? 20 : M.salta(e, 0, 1)) : M.salta(e, x.cur.kg, +v);
     else x.cur.reps = Math.max(1, (x.cur.reps || 0) + +v);
     $(`#${c}`).value = num(x.cur[c]); guardar(); ponDiscos();
   },
@@ -429,13 +432,19 @@ const A = {
     S.activa.descanso = acabado ? null : Date.now() + (x.descanso || 120) * 1000; S.activa.pitado = false;
     guardar(); pinta(x.sets.length >= x.series);
   },
+  ocupada() {
+    const x = actual(), otros = x.alt || [];
+    abrir(`<h2>${otros.length ? 'Haz esto en su lugar' : 'Cambiar ejercicio'}</h2><div class="lista">${otros.map((id) => { const e = ej(id), r = consejo({ ...x, ej: id }); return `<button data-a="usar" data-v="${esc(id)}"><span class="crece">${esc(e.nombre)}</span><span class="din ${clase[r.accion] || ''}">${r.accion === 'empezar' ? '<span class="gris peq">nuevo</span>' : kgTxt(e, r.kg)}</span></button>`; }).join('')}<button class="enlace" style="padding-left:16px" data-a="usarOtro">Buscar otro ejercicio</button></div><button class="btn sec" data-a="cerrar">Seguir con este</button>`);
+  },
+  usar(v) { M.cambiaMaquina(S.activa.ejs, ui.idx, v, nuevoEj); guardar(); dlg.close(); pinta(true); },
+  usarOtro() { escoger((id) => A.usar(id)); },
   otraSerie() { actual().extra = true; guardar(); pinta(); },
   sens(v) { const x = actual(); x.sens = x.sens === v ? null : v; guardar(); pinta(); },
   masDescanso() { S.activa.descanso = Math.max(Date.now(), S.activa.descanso) + 30000; S.activa.pitado = false; guardar(); latido(); },
   finDescanso() { S.activa.descanso = null; guardar(); latido(); },
   editarSerie(v) { const s = actual().sets[v]; abrir(`<form data-f="serie" data-v="${v}"><h2>Serie ${+v + 1}</h2><div class="dos">${campo('kg', 'Peso (kg)', num(s.kg), 'decimal')}${campo('reps', 'Repeticiones', s.reps)}</div><button class="btn">Guardar</button><button type="button" class="btn mal" data-a="borrarSerie" data-v="${v}">Borrar serie</button></form>`); },
   borrarSerie(v) { actual().sets.splice(v, 1); guardar(); dlg.close(); pinta(); },
-  anadirEntreno() { escoger((id) => { S.activa.ejs.push(nuevoEj({ ...planDe(id) })); ui.idx = S.activa.ejs.length - 1; guardar(); dlg.close(); pinta(true); }); },
+  anadirEntreno() { escoger((id) => { S.activa.ejs.push(nuevoEj({ ...planDe(id), ej: id, alt: [] })); ui.idx = S.activa.ejs.length - 1; guardar(); dlg.close(); pinta(true); }); },
   async terminar() {
     const a = S.activa, hechos = a.ejs.filter((x) => x.sets.length);
     if (!hechos.length) { if (await pregunta('No has apuntado nada', 'Si sales ahora, este entreno no se guarda.', 'Descartar entreno')) { S.activa = null; guardar(); A.tab('hoy'); despierta(); } return; }
@@ -457,16 +466,21 @@ const A = {
   nuevoDia() { abrir(`<form data-f="dia" data-v=""><h2>Día nuevo</h2>${campo('nombre', 'Nombre', '', '', 'maxlength="30" placeholder="Pecho y tríceps"')}${casillaExtra()}<button class="btn">Crear</button></form>`); },
   editarDia(v) { abrir(`<form data-f="dia" data-v="${esc(v)}"><h2>Editar día</h2>${campo('nombre', 'Nombre', dia(v).nombre, '', 'maxlength="30"')}${casillaExtra(dia(v))}<button class="btn">Guardar</button><button type="button" class="btn mal" data-a="borrarDia" data-v="${esc(v)}">Quitar este día</button></form>`); },
   async borrarDia(v) { dlg.close(); if (await pregunta('¿Quitar este día?', 'Los entrenos que ya hiciste se quedan guardados.', 'Quitar')) { S.rutina = S.rutina.filter((d) => d.id !== v); if (!S.rutina.length) ui.sinRutina = true; guardar(); pinta(); } },
-  anadirPlan(v) { escoger((id) => { dia(v).ejs.push({ ...structuredClone(planDe(id)), ej: id }); guardar(); dlg.close(); pinta(); }); },
+  anadirPlan(v) { escoger((id) => { const { alt, ...p } = planDe(id); dia(v).ejs.push({ ...p, ej: id }); guardar(); dlg.close(); pinta(); }); },
   editarPlan(v, b) {
     const i = +b.dataset.i, d = dia(v), p = d.ejs[i];
     abrir(`<form data-f="plan" data-v="${esc(v)}" data-i="${i}"><h2>${esc(ej(p.ej).nombre)}</h2><div class="dos">${campo('series', 'Series', p.series)}${campo('descanso', 'Descanso (segundos)', p.descanso)}${campo('min', 'Repeticiones, mínimo', p.min)}${campo('max', 'Repeticiones, máximo', p.max)}</div>
     <p class="gris peq" style="margin-top:10px">Cuando hagas el máximo en todas las series, te diré que subas.</p><button class="btn">Guardar</button>
+    <h3 style="margin-top:22px">Si está ocupada</h3><div class="lista">${(p.alt || []).map((a) => `<button type="button" data-a="quitarAlt" data-v="${esc(v)}" data-i="${i}" data-e="${esc(a)}"><span class="crece">${esc(ej(a).nombre)}</span><span class="gris peq">Quitar</span></button>`).join('')}<button type="button" class="enlace" style="padding-left:16px" data-a="anadirAlt" data-v="${esc(v)}" data-i="${i}">+ Añadir otra opción</button></div>
     <div class="dos"><button type="button" class="btn sec" data-a="mover" data-v="${esc(v)}" data-i="${i}" data-d="-1" ${i ? '' : 'hidden'}>Mover arriba</button><button type="button" class="btn sec" data-a="mover" data-v="${esc(v)}" data-i="${i}" data-d="1" ${i < d.ejs.length - 1 ? '' : 'hidden'}>Mover abajo</button></div>
     <button type="button" class="btn sec" data-a="editarEj" data-v="${esc(p.ej)}">Editar ejercicio</button><button type="button" class="btn mal" data-a="quitarPlan" data-v="${esc(v)}" data-i="${i}">Quitar de este día</button></form>`);
   },
   mover(v, b) { const l = dia(v).ejs, i = +b.dataset.i, j = i + +b.dataset.d; [l[i], l[j]] = [l[j], l[i]]; guardar(); dlg.close(); pinta(); },
   quitarPlan(v, b) { dia(v).ejs.splice(+b.dataset.i, 1); guardar(); dlg.close(); pinta(); },
+  anadirAlt(v, b) { const p = dia(v).ejs[+b.dataset.i]; escoger((id) => { if (id !== p.ej) p.alt = [...new Set([...(p.alt || []), id])]; guardar(); dlg.close(); pinta(); }); },
+  quitarAlt(v, b) { const p = dia(v).ejs[+b.dataset.i]; p.alt = p.alt.filter((a) => a !== b.dataset.e); guardar(); pinta(); A.editarPlan(v, b); },
+  cambiarRutina() { abrir(`<h2>Cambiar de rutina</h2><p class="gris">Tus entrenos y tus pesos se quedan. Los cambios que hayas hecho en la rutina de ahora se pierden.</p><div class="lista">${PLANTILLAS.map((p) => `<button data-a="ponRutina" data-v="${p.id}"><span class="crece">${p.nombre}<br><span class="gris peq">${p.texto}</span></span></button>`).join('')}</div><button class="btn sec" data-a="cerrar">Cancelar</button>`); },
+  ponRutina(v) { const p = PLANTILLAS.find((x) => x.id === v), vieja = S.rutina; S.rutina = []; for (const d of p.dias) S.rutina.push(creaDia(d.nombre, structuredClone(d.ejs), d.extra)); S.rutina = M.mezclaRutina(vieja, S.rutina); ui.dia = null; guardar(); dlg.close(); pinta(true); aviso('Rutina cambiada'); },
   editarEj(v) { elegido = null; fichaEj(ej(v)); },
   crearEj(v) { fichaEj({ id: `mio-${uid()}`, nombre: v, grupo: 'Pecho', tipo: 'maquina', inc: 5 }, true); },
   escogido(v) { elegido?.(v); },
@@ -506,7 +520,8 @@ const F = {
   ej(d, f) {
     const inc = leerNum(d.inc), barra = leerNum(d.barra), n = d.nombre.trim(), id = f.dataset.v;
     if (!n || !entre(inc, 0.25, 50) || !entre(barra, 0, 60)) return aviso('Revisa el nombre y los kilos');
-    S.ejercicios[id] = { id, nombre: n, grupo: d.grupo, tipo: d.tipo, inc, ...(d.tipo === 'barra' ? { barra } : {}) };
+    const placas = d.tipo === 'maquina' && ej(id).placas && inc === ej(id).inc; // si cambia el salto, ya no son las placas de serie
+    S.ejercicios[id] = { id, nombre: n, grupo: d.grupo, tipo: d.tipo, inc, ...(d.tipo === 'barra' ? { barra } : {}), ...(placas ? { placas } : {}) };
     if (f.dataset.nuevo && elegido) { elegido(id); return false; }
     return true;
   },

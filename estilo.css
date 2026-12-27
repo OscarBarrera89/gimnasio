@@ -150,3 +150,6 @@ nav button[aria-current="page"] { color: var(--amarillo); }
 #aviso.ver { transform: translate(-50%, 0); visibility: visible; }
 .nota { border-left: 4px solid var(--amarillo); }
 @media (prefers-reduced-motion: reduce) { #aviso { transition: none; } }
+.como { margin-top: 14px; background: var(--pieza); border-radius: 14px; padding: 0 16px; }
+.como summary { min-height: 46px; display: flex; align-items: center; font-weight: 600; color: var(--amarillo); cursor: pointer; }
+.como p { padding-bottom: 14px; }

@@ -15,7 +15,7 @@ export const lunes = (f) => sumaDias(f, -((new Date(dia0(f) * 864e5).getUTCDay()
 // 1RM estimado (Epley): lo que podrías levantar una sola vez.
 export const rm1 = (kg, reps) => (reps < 1 || kg <= 0 ? 0 : reps === 1 ? kg : kg * (1 + Math.min(reps, 15) / 30));
 
-export const volumen = (sets, ej) => sets.reduce((s, x) => s + x.kg * x.reps, 0) * (ej?.tipo === 'mancuerna' ? 2 : 1);
+export const volumen = (sets, ej) => sets.reduce((s, x) => s + x.kg * x.reps, 0) * (ej?.tipo === 'mancuerna' || ej?.tipo === 'discos' ? 2 : 1);
 
 export function discos(kg, barra = 20) {
   let resto = r2((kg - barra) / 2);
@@ -47,8 +47,13 @@ function leer(vez, plan) {
   };
 }
 
+// Sube o baja n saltos. En las de placas cae siempre en un número de la etiqueta (41, 43, 45...).
+export function salta(ej, kg, n) {
+  const inc = ej.inc || 2.5;
+  return Math.max(0, ej.placas ? Math.round((Math.round(kg / inc) + n) * inc) : r2(kg + n * inc));
+}
 // Baja cerca de un 10 %, siempre en saltos que existan en tu gimnasio.
-const bajar = (kg, inc) => Math.max(0, r2(kg - Math.max(1, Math.round((kg * 0.1) / inc)) * inc));
+const bajar = (ej, kg) => salta(ej, kg, -Math.max(1, Math.round((kg * 0.1) / (ej.inc || 2.5))));
 
 /**
  * Doble progresión: primero llegas al máximo de repeticiones en todas las
@@ -71,11 +76,11 @@ export function recomendar(ej, plan, veces, hoy = ymd()) {
   const parado = diasEntre(veces[0].f, hoy);
 
   if (parado >= 21 && u.top > 0) {
-    return { accion: 'bajar', kg: bajar(u.top, inc), reps: todas(plan.min), motivo: `Llevas ${parado} días sin hacerlo. Vuelve con algo menos y en dos sesiones lo recuperas.` };
+    return { accion: 'bajar', kg: bajar(ej, u.top), reps: todas(plan.min), motivo: `Llevas ${parado} días sin hacerlo. Vuelve con algo menos y en dos sesiones lo recuperas.` };
   }
   if (u.logrado) {
     const doble = veces[0].sens === 'facil' && inc * 2 <= u.top * 0.1;
-    const kg = r2(u.top + inc * (doble ? 2 : 1));
+    const kg = salta(ej, u.top, doble ? 2 : 1);
     if (corporal && u.top === 0) return { accion: 'subir', kg, reps: todas(plan.min), motivo: `Ya haces ${plan.max} en todas con tu peso. Añade ${num(inc)} kg de lastre.` };
     return { accion: 'subir', kg, reps: todas(plan.min), motivo: `Hiciste ${plan.max} o más en todas las series${doble ? ' y te resultó fácil: sube el doble' : ''}. Toca subir.` };
   }
@@ -83,13 +88,13 @@ export function recomendar(ej, plan, veces, hoy = ymd()) {
   const p = veces[1] && leer(veces[1], plan);
   const p2 = veces[2] && leer(veces[2], plan);
   if (u.fallo && p?.fallo && p.top <= u.top && u.top > 0) {
-    return { accion: 'bajar', kg: bajar(u.top, inc), reps: todas(plan.max), motivo: `Dos veces seguidas sin llegar a ${plan.min}. Baja un poco, coge ritmo y vuelve a subir.` };
+    return { accion: 'bajar', kg: bajar(ej, u.top), reps: todas(plan.max), motivo: `Dos veces seguidas sin llegar a ${plan.min}. Baja un poco, coge ritmo y vuelve a subir.` };
   }
   if (u.fallo) {
     return { accion: 'mantener', kg: u.top, reps: todas(plan.min), motivo: `Te quedaste por debajo de ${plan.min}. Repite el peso; un mal día lo tiene cualquiera.` };
   }
   if (p && p2 && u.top > 0 && u.completo && u.top === p.top && p.top === p2.top && u.total <= p2.total && p.total <= p2.total) {
-    return { accion: 'bajar', kg: bajar(u.top, inc), reps: todas(plan.max), motivo: `Tres sesiones clavado en ${num(u.top)} kg. Baja un poco una semana para romper el atasco.` };
+    return { accion: 'bajar', kg: bajar(ej, u.top), reps: todas(plan.max), motivo: `Tres sesiones clavado en ${num(u.top)} kg. Baja un poco una semana para romper el atasco.` };
   }
 
   // Mismo peso: repetir lo de la última vez con una repetición más en la serie más floja.
@@ -167,6 +172,25 @@ export function siguienteDia(todos, sesiones) {
     if (i >= 0) return rutina[(i + 1) % rutina.length];
   }
   return rutina[0];
+}
+
+// ---------- máquina ocupada ----------
+// Cambia el ejercicio i por otro. Si ese otro iba más tarde y sigue sin empezar, se intercambian los turnos.
+// nuevo(plan) monta el hueco. No toca nada si ya hay series apuntadas.
+export function cambiaMaquina(ejs, i, id, nuevo) {
+  const x = ejs[i];
+  if (!x || x.sets.length || x.ej === id) return false;
+  const otros = (h, sale, entra) => [...new Set([sale, ...(h.alt || [])])].filter((a) => a !== entra);
+  const j = ejs.findIndex((y, k) => k > i && y.ej === id && !y.sets.length);
+  if (j >= 0) ejs[j] = nuevo(planDeHueco(ejs[j], x.ej, otros(ejs[j], id, x.ej)));
+  ejs[i] = nuevo(planDeHueco(x, id, otros(x, x.ej, id)));
+  return true;
+}
+const planDeHueco = ({ series, min, max, descanso }, ej, alt) => ({ ej, series, min, max, descanso, alt });
+
+// Cambia de rutina. Un día que se llame igual conserva su identidad, para no perder por dónde ibas.
+export function mezclaRutina(vieja, nueva) {
+  return nueva.map((d) => { const v = vieja.find((x) => x.nombre === d.nombre); return v ? { ...d, id: v.id, color: v.color } : d; });
 }
 
 // ---------- cuerpo ----------
