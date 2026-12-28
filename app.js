@@ -20,7 +20,9 @@ const VACIO = {
   v: 1, perfil: { cm: null, nacido: null, sexo: 'hombre', objetivo: 'volumen' },
   semana: [0, 1, 2], // 0 = lunes
   pesos: [], ejercicios: {}, rutina: [], sesiones: [], activa: null, copia: null,
+  deportes: [], // { id, f, tipo, min }: fútbol, pádel... No cuentan como gimnasio ni mueven la rueda
 };
+const DEPORTES = ['Fútbol', 'Pádel', 'Correr', 'Bici', 'Natación', 'Otro deporte'];
 let S = cargar();
 function cargar() {
   try { const d = JSON.parse(localStorage.getItem(CLAVE)); if (d?.v === 1) return { ...structuredClone(VACIO), ...d }; } catch { /* datos ilegibles: empieza de cero */ }
@@ -116,8 +118,8 @@ function vHoy() {
   const hoy = ymd(), l = M.lunes(hoy), hoyIdx = M.diasEntre(l, hoy);
   const porDia = Object.fromEntries(S.sesiones.map((s) => [s.f, s]));
   const semana = LETRAS.map((x, i) => {
-    const f = M.sumaDias(l, i), s = porDia[f];
-    return `<div class="${f === hoy ? 'hoy' : ''}"><span>${x}</span><i class="${s ? `hecho ${claro(s.color)}` : S.semana.includes(i) ? 'plan' : ''}" style="--c:var(${color(s?.color)})">${Number(f.slice(8))}</i></div>`;
+    const f = M.sumaDias(l, i), s = porDia[f], dep = S.deportes.some((y) => y.f === f);
+    return `<div class="${f === hoy ? 'hoy' : ''}"><span>${x}</span><i class="${s ? `hecho ${claro(s.color)}` : S.semana.includes(i) ? 'plan' : ''} ${dep ? 'dep' : ''}" style="--c:var(${color(s?.color)})">${Number(f.slice(8))}</i></div>`;
   }).join('');
   const d = S.rutina.find((x) => x.id === ui.dia) || M.siguienteDia(S.rutina, S.sesiones);
   const hechoHoy = porDia[hoy];
@@ -142,6 +144,7 @@ function vHoy() {
     <button class="btn" data-a="empezar" data-v="${esc(d.id)}">Empezar</button>` : `<button class="btn sec" data-a="tab" data-v="rutina">Añadir ejercicios</button>`}
   </section>
   ${S.rutina.length > 1 ? `<h2>¿Haces otro día?</h2><div class="partes">${S.rutina.map((x) => `<button class="chip" data-a="elegirDia" data-v="${esc(x.id)}" aria-pressed="${x.id === d.id}"><span class="disco" style="--c:var(${color(x.color)})"></span>${esc(x.nombre)}</button>`).join('')}</div>` : ''}
+  <button class="btn sec" style="margin-top:14px" data-a="deporte">Apuntar fútbol, pádel u otro deporte</button>
   ${suben.length ? `<h2>También subes en los otros días</h2><div class="lista">${suben.map(({ e, r }) => `<button data-a="verEj" data-v="${esc(e.id)}"><span class="crece">${esc(e.nombre)}</span><span class="din sube">${kgTxt(e, r.kg)} ↑</span></button>`).join('')}</div>` : ''}
   ${pesarse ? `<div class="pieza fila" style="margin-top:24px"><p class="crece">${ultPeso ? `Hace ${M.diasEntre(ultPeso.f, hoy)} días que no te pesas.` : 'Apunta tu peso para calcular tus calorías.'}</p><button class="enlace" data-a="pesar">Apuntar</button></div>` : ''}
   ${copiar ? `<div class="pieza fila" style="margin-top:12px"><p class="crece">Guarda una copia: si pierdes el móvil, pierdes los datos.</p><button class="enlace" data-a="exportar">Guardar</button></div>` : ''}`;
@@ -271,22 +274,32 @@ function tocaGraf(e) {
 document.addEventListener('pointerdown', tocaGraf); document.addEventListener('pointermove', tocaGraf);
 
 // ---------- progreso ----------
+function vCalendario() {
+  const hoy = ymd(), primero = `${ui.mes}-01`, hueco = M.diasEntre(M.lunes(primero), primero), [a, m] = ui.mes.split('-').map(Number), nd = new Date(a, m, 0).getDate();
+  const porDia = Object.fromEntries(S.sesiones.map((s) => [s.f, s])), deps = Object.fromEntries(S.deportes.map((x) => [x.f, x]));
+  const celdas = Array.from({ length: nd }, (_, i) => {
+    const f = `${ui.mes}-${String(i + 1).padStart(2, '0')}`, s = porDia[f], x = deps[f];
+    if (s) return `<button class="${claro(s.color)} ${x ? 'dep' : ''}" style="--c:var(${color(s.color)})" data-a="verSesion" data-v="${esc(s.id)}" aria-label="${fecha(f)}: ${esc(s.nombre)}${x ? ` y ${esc(x.tipo)}` : ''}">${i + 1}</button>`;
+    if (x) return `<button class="dep solo" data-a="deporte" data-v="${esc(x.id)}" aria-label="${fecha(f)}: ${esc(x.tipo)}">${i + 1}</button>`;
+    return `<span class="${f === hoy ? 'hoy' : ''}">${i + 1}</span>`;
+  }).join('');
+  const delMes = S.deportes.filter((x) => x.f.startsWith(ui.mes)).reverse();
+  return `<h2>Calendario</h2><div class="pieza"><div class="fila" style="margin-bottom:8px"><button class="ico" data-a="mes" data-v="-1" aria-label="Mes anterior">${ico('atras')}</button><p class="crece" style="text-align:center"><b>${mayus(fecha(primero, { month: 'long', year: 'numeric' }))}</b></p><button class="ico" data-a="mes" data-v="1" aria-label="Mes siguiente">${ico('sig')}</button></div>
+    <div class="mes">${LETRAS.map((x) => `<span class="cab">${x}</span>`).join('')}${'<span></span>'.repeat(hueco)}${celdas}</div>${delMes.length ? '<p class="gris peq" style="margin-top:10px">El punto es otro deporte. No cuenta como día de gimnasio.</p>' : ''}</div>
+  <h2>Otros deportes este mes</h2><div class="lista">${delMes.map((x) => `<button data-a="deporte" data-v="${esc(x.id)}"><span class="crece">${esc(x.tipo)}<br><span class="gris peq">${mayus(fecha(x.f, { weekday: 'long', day: 'numeric', month: 'short' }))}</span></span><span class="din">${num(x.min)} min</span></button>`).join('')}<button class="enlace" style="padding-left:16px" data-a="deporte">+ Apuntar deporte</button></div>`;
+}
 function vProgreso() {
   const hoy = ymd(), meta = S.semana.length || 1, l = M.lunes(hoy);
-  if (!S.sesiones.length) return `<h1>Progreso</h1><div class="pieza" style="margin-top:16px"><h3>Aquí verás cómo subes</h3><p class="gris peq">Cuando termines tu primer entreno saldrán tus pesos, tus récords y tu calendario.</p></div>`;
+  if (!S.sesiones.length) return `<h1>Progreso</h1><div class="pieza" style="margin-top:16px"><h3>Aquí verás cómo subes</h3><p class="gris peq">Cuando termines tu primer entreno saldrán tus pesos y tus récords.</p></div>${vCalendario()}`;
   const vol = S.sesiones.filter((s) => M.lunes(s.f) === l).reduce((n, s) => n + s.ejs.reduce((m, x) => m + M.volumen(x.sets, ej(x.ej)), 0), 0);
   const r = M.racha(S.sesiones, meta), g = M.seriesPorGrupo(S.sesiones, ejs());
-  const primero = `${ui.mes}-01`, hueco = M.diasEntre(M.lunes(primero), primero), [a, m] = ui.mes.split('-').map(Number), nd = new Date(a, m, 0).getDate();
-  const porDia = Object.fromEntries(S.sesiones.map((s) => [s.f, s]));
-  const celdas = Array.from({ length: nd }, (_, i) => { const f = `${ui.mes}-${String(i + 1).padStart(2, '0')}`, s = porDia[f]; return s ? `<button class="${claro(s.color)}" style="--c:var(${color(s.color)})" data-a="verSesion" data-v="${esc(s.id)}" aria-label="${fecha(f)}: ${esc(s.nombre)}">${i + 1}</button>` : `<span class="${f === hoy ? 'hoy' : ''}">${i + 1}</span>`; }).join('');
   const usados = [...new Set(ordenadas().flatMap((s) => s.ejs.map((x) => x.ej)))];
   return `<h1>Progreso</h1><div class="cifras" style="margin-top:16px">
     <div><b>${M.diasEstaSemana(S.sesiones)} de ${meta}</b><small>días esta semana</small></div><div><b>${plural(r, 'semana', 'semanas')}</b><small>seguidas cumpliendo</small></div>
     <div><b>${num(vol, 0)} kg</b><small>levantados esta semana</small></div><div><b>${num(S.sesiones.length)}</b><small>${S.sesiones.length === 1 ? 'entreno' : 'entrenos'} en total</small></div></div>
   <h2>Tus ejercicios</h2><div class="lista">${usados.map((id) => { const e = ej(id), h = hist(id), top = (v) => Math.max(...v.sets.map((s) => s.kg)), t = top(h[0]), dif = t - top(h.at(-1)); return `<button data-a="verEj" data-v="${esc(id)}"><span class="crece">${esc(e.nombre)}<br><span class="gris peq">${dif > 0 ? `+${num(dif)} kg desde que empezaste` : plural(h.length, 'vez', 'veces')}</span></span><span class="din">${kgTxt(e, t)}</span></button>`; }).join('')}</div>
   <h2>Series por músculo esta semana</h2><div class="pieza">${Object.keys(g).length ? `<div class="grupos">${GRUPOS.filter((x) => g[x]).map((x) => `<span>${x}</span><span class="pista"><i style="width:${Math.min(100, g[x] * 5)}%"></i></span><span class="din">${g[x]}</span>`).join('')}</div><p class="gris peq" style="margin-top:14px">La raya marca 10 series semanales, una buena base para que un músculo crezca.</p>` : '<p class="gris peq">Aún no has entrenado esta semana.</p>'}</div>
-  <h2>Calendario</h2><div class="pieza"><div class="fila" style="margin-bottom:8px"><button class="ico" data-a="mes" data-v="-1" aria-label="Mes anterior">${ico('atras')}</button><p class="crece" style="text-align:center"><b>${mayus(fecha(primero, { month: 'long', year: 'numeric' }))}</b></p><button class="ico" data-a="mes" data-v="1" aria-label="Mes siguiente">${ico('sig')}</button></div>
-    <div class="mes">${LETRAS.map((x) => `<span class="cab">${x}</span>`).join('')}${'<span></span>'.repeat(hueco)}${celdas}</div></div>`;
+  ${vCalendario()}`;
 }
 const atras = (t) => `<div class="fila" style="margin-left:-10px"><button class="ico" data-a="atras" aria-label="Volver">${ico('atras')}</button><p class="gris">${t}</p></div>`;
 
@@ -455,6 +468,13 @@ const A = {
   cerrarResumen() { A.tab('hoy'); },
   async borrarSesion() { const id = ui.sesion; if (await pregunta('¿Borrar este entreno?', 'No se puede recuperar.', 'Borrar')) { S.sesiones = S.sesiones.filter((s) => s.id !== id); ui.sesion = null; if (ui.ejercicio && !hist(ui.ejercicio).length) ui.ejercicio = null; guardar(); pinta(true); } },
 
+  // otros deportes
+  deporte(v) {
+    const x = S.deportes.find((y) => y.id === v), tipos = x && !DEPORTES.includes(x.tipo) ? [...DEPORTES, x.tipo] : DEPORTES;
+    abrir(`<form data-f="deporte" data-v="${esc(x?.id)}"><h2>${x ? 'Cambiar deporte' : 'Apuntar deporte'}</h2>${lista('tipo', 'Qué has hecho', tipos.map((t) => [t, t]), x?.tipo)}<div class="dos"><label class="campo"><span>Día</span><input type="date" name="f" value="${esc(x?.f || ymd())}" max="${ymd()}"></label>${campo('min', 'Minutos', x?.min ?? 60)}</div><button class="btn">Guardar</button>${x ? `<button type="button" class="btn mal" data-a="borrarDeporte" data-v="${esc(x.id)}">Borrar</button>` : ''}</form>`);
+  },
+  borrarDeporte(v) { S.deportes = S.deportes.filter((x) => x.id !== v); guardar(); dlg.close(); pinta(); },
+
   // cuerpo
   pesar(v) {
     const x = S.pesos.find((p) => p.f === v);
@@ -510,6 +530,11 @@ const A = {
 const F = {
   serie(d, f) { const kg = leerNum(d.kg), r = Math.round(leerNum(d.reps) ?? 0), x = actual(); if (kg === null || (kg === 0 && ej(x.ej).tipo !== 'corporal') || !entre(r, 1, 200)) return aviso('Revisa los números'); Object.assign(x.sets[f.dataset.v], { kg, reps: r }); return true; },
   peso(d, f) { const kg = leerNum(d.kg); if (!entre(kg, 25, 350) || !d.f || d.f > ymd()) return aviso('Revisa el peso y el día'); S.pesos = [...S.pesos.filter((p) => p.f !== d.f && p.f !== f.dataset.v), { f: d.f, kg }].sort((a, b) => a.f.localeCompare(b.f)); return true; },
+  deporte(d, f) {
+    const min = Math.round(leerNum(d.min) ?? 0), id = f.dataset.v || uid();
+    if (!d.f || d.f > ymd() || !entre(min, 1, 600)) return aviso('Revisa el día y los minutos');
+    S.deportes = [...S.deportes.filter((x) => x.id !== id), { id, f: d.f, tipo: d.tipo, min }].sort((a, b) => a.f.localeCompare(b.f)); aviso('Deporte apuntado'); return true;
+  },
   dia(d, f) { const n = d.nombre.trim(); if (!n) return aviso('Ponle un nombre'); if (f.dataset.v) Object.assign(dia(f.dataset.v), { nombre: n, extra: !!d.extra }); else S.rutina.push(creaDia(n, [], d.extra)); return true; },
   plan(d, f) {
     const [s, a, b, t] = ['series', 'min', 'max', 'descanso'].map((k) => Math.round(leerNum(d[k]) ?? 0));

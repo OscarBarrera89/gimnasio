@@ -153,3 +153,8 @@ nav button[aria-current="page"] { color: var(--amarillo); }
 .como { margin-top: 14px; background: var(--pieza); border-radius: 14px; padding: 0 16px; }
 .como summary { min-height: 46px; display: flex; align-items: center; font-weight: 600; color: var(--amarillo); cursor: pointer; }
 .como p { padding-bottom: 14px; }
+/* otro deporte: un punto en el día */
+.semana i, .mes button { position: relative; }
+.dep::after { content: ""; position: absolute; bottom: -3px; left: 50%; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--tiza); box-shadow: 0 0 0 2px var(--suelo); }
+.mes .dep::after { box-shadow: 0 0 0 2px var(--pieza); }
+.mes button.solo { background: var(--pieza2); }
