@@ -25,6 +25,7 @@ export const EJERCICIOS = [
   pl('jalon', 'Jalón en polea', 'Espalda'),
   e('jalon-discos', 'Jalón de brazos independientes', 'Espalda', 'discos', 2.5),
   e('jalon-uni', 'Jalón a una mano', 'Espalda', 'discos', 2.5),
+  pl('pullover-polea', 'Pullover en polea', 'Espalda'),
   e('remo-barra', 'Remo con barra', 'Espalda', 'barra', 2.5, 20),
   e('remo-manc', 'Remo con mancuerna', 'Espalda', 'mancuerna', 2.5),
   pl('remo-polea', 'Remo en polea baja', 'Espalda'),
@@ -79,6 +80,7 @@ export const EJERCICIOS = [
 // Explicación corta de los que no son evidentes. Sale en el entreno.
 export const COMO = {
   'jalon-uni': 'Tira con un solo brazo y lleva el codo hacia la cadera, no hacia atrás. Arriba deja que el dorsal se estire. Las mismas repeticiones con cada brazo.',
+  'pullover-polea': 'Polea arriba del todo, con cuerda. Da un paso o dos atrás e inclina el tronco. Codos un poco doblados y quietos. Baja las manos en arco hasta los muslos, pensando en llevar los codos a la cadera, y sube despacio hasta notar el estiramiento. Si se doblan los codos, trabaja el tríceps: quita peso.',
   'dominadas-neg': 'Súbete a la barra con un cajón o un salto y baja lo más despacio que puedas, 3 a 5 segundos. Cada bajada es una repetición. Es el camino a la primera dominada.',
   'triceps-cabeza': 'De espaldas a la polea, inclinado hacia delante y con la cuerda por encima de la cabeza. Codos quietos: solo se estiran los brazos. Nota el estiramiento detrás del brazo antes de empujar.',
   'press-frances': 'Tumbado, brazos al techo y un poco inclinados hacia atrás. Dobla solo los codos y lleva la barra detrás de la cabeza, no a la frente. Estira. Si molestan los codos, haz el de polea sobre la cabeza.',
@@ -95,7 +97,7 @@ const d = (nombre, ...ejs) => ({ nombre, ejs: ejs.map(([ej, series, min, max, de
 export const PLANTILLAS = [
   {
     id: 'musculos', nombre: 'Espalda, pecho y pierna', texto: '3 días, y uno de brazo y hombro para cuando te sobre un día.', dias: [
-      d('Espalda y bíceps', ['jalon', 4, 8, 12, 120, ['jalon-discos']], ['remo-polea', 4, 8, 12, 120, ['remo-discos', 'remo-maq']], ['jalon-discos', 4, 8, 12, 120, ['jalon-uni', 'remo-discos', 'remo-maq']], ['predicador', 3, 8, 12, 90, ['curl-inclinado', 'curl-maq']], ['curl-martillo', 3, 8, 12, 75, ['martillo-polea']]),
+      d('Espalda y bíceps', ['jalon', 4, 8, 12, 120, ['jalon-discos']], ['remo-polea', 4, 8, 12, 120, ['remo-discos', 'remo-maq']], ['jalon-discos', 4, 8, 12, 120, ['pullover-polea', 'jalon-uni', 'remo-discos', 'remo-maq']], ['predicador', 3, 8, 12, 90, ['curl-inclinado', 'curl-maq']], ['curl-martillo', 3, 8, 12, 75, ['martillo-polea']]),
       d('Pecho y tríceps', ['press-pecho-discos', 4, 8, 12, 150, ['press-pecho-maq']], ['press-inclinado-discos', 4, 8, 12, 120, ['press-inclinado-manc']], ['aperturas', 4, 10, 15, 90, ['cruce-poleas', 'press-pecho-maq']], ['triceps-maq', 3, 8, 12, 90, ['triceps-polea']], ['triceps-cabeza', 3, 10, 15, 75, ['triceps-polea']], ['laterales', 3, 12, 15, 75]),
       d('Pierna', ['prensa', 4, 8, 12, 150, ['multipower']], ['pm-rumano-manc', 3, 8, 12, 120, ['multipower']], ['extension', 3, 10, 15, 90], ['curl-femoral', 3, 10, 15, 90, ['femoral-sentado']], ['aductores', 3, 10, 15, 75], ['gemelo-maq', 3, 10, 15, 75]),
       { ...d('Brazo y hombro', ['press-militar', 3, 8, 12, 120, ['press-hombro-manc', 'press-hombro-maq']], ['laterales', 3, 12, 15, 75], ['martillo-polea', 3, 8, 12, 75, ['curl-martillo']], ['curl-inclinado', 3, 8, 12, 90, ['predicador', 'curl-maq']], ['triceps-cabeza', 3, 10, 15, 75, ['triceps-cuerda']], ['triceps-maq', 3, 8, 12, 90, ['triceps-polea']]), extra: true },
